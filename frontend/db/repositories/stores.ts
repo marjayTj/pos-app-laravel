@@ -1,26 +1,19 @@
-// src/db/repositories/stores.ts
-import { DB, all, one, run } from '../db';
+import { DB, rpc } from '../db';
 
 export const StoresRepo = {
   async create(
-    db: DB,
+    _db: DB,
     data: { name: string; address?: string; tin?: string; phone?: string; vat_rate?: number },
   ) {
-    const r = await run(
-      db,
-      `INSERT INTO stores (name, address, tin, phone, vat_rate, created_at)
-       VALUES (?, ?, ?, ?, ?, datetime('now'))`,
-      [data.name, data.address ?? null, data.tin ?? null, data.phone ?? null, data.vat_rate ?? 0],
-    );
-    return Number(r.lastInsertRowId);
+    return rpc<number>('stores', 'create', data);
   },
 
-  async list(db: DB) {
-    return all(db, `SELECT * FROM stores ORDER BY id DESC`);
+  async list(_db: DB) {
+    return rpc<any[]>('stores', 'list');
   },
 
-  async getById(db: DB, id: number) {
-    return one<{
+  async getById(_db: DB, id: number) {
+    return rpc<{
       id: number;
       name: string;
       address: string | null;
@@ -29,56 +22,23 @@ export const StoresRepo = {
       vat_rate: number;
       created_at: string;
       updated_at: string | null;
-    }>(
-      db,
-      `SELECT *
-       FROM stores
-       WHERE id = ?
-       LIMIT 1`,
-      [id],
-    );
+    } | null>('stores', 'getById', { id });
   },
 
-  async getDefaultId(db: DB) {
-    const existing = await one<{ id: number }>(
-      db,
-      `SELECT id
-       FROM stores
-       ORDER BY id
-       LIMIT 1`,
-    );
-    if (existing?.id != null) return existing.id;
-
-    return this.create(db, { name: 'Main Store' });
+  async getDefaultId(_db: DB) {
+    return rpc<number>('stores', 'getDefaultId');
   },
 
   async update(
-    db: DB,
+    _db: DB,
     id: number,
     patch: { name?: string; address?: string; tin?: string; phone?: string; vat_rate?: number },
   ) {
-    await run(
-      db,
-      `UPDATE stores
-       SET name = COALESCE(?, name),
-           address = COALESCE(?, address),
-           tin = COALESCE(?, tin),
-           phone = COALESCE(?, phone),
-           vat_rate = COALESCE(?, vat_rate),
-           updated_at = datetime('now')
-       WHERE id = ?`,
-      [
-        patch.name ?? null,
-        patch.address ?? null,
-        patch.tin ?? null,
-        patch.phone ?? null,
-        patch.vat_rate ?? null,
-        id,
-      ],
-    );
+    await rpc<boolean>('stores', 'update', { id, patch });
   },
 
-  async remove(db: DB, id: number) {
-    await run(db, `DELETE FROM stores WHERE id = ?`, [id]);
+  async remove(_db: DB, id: number) {
+    await rpc<boolean>('stores', 'remove', { id });
   },
 };
+

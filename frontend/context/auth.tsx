@@ -1,4 +1,5 @@
-import { StoresRepo, UsersRepo, getDb, type UserRole } from '@/db';
+import { UsersRepo, getDb, type UserRole } from '@/db';
+import { apiLogout } from '@/db/api';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 type SessionUser = {
@@ -31,9 +32,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const db = await getDb();
-    const storeId = await StoresRepo.getDefaultId(db);
-    await UsersRepo.ensureDefaultAdmin(db, storeId);
-
     const row = await UsersRepo.findActiveByCredentials(db, normalizedUsername, password);
     if (!row) {
       return { ok: false, error: 'Invalid username or password.' };
@@ -51,6 +49,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const signOut = useCallback(() => {
+    apiLogout().catch(console.error);
     setUser(null);
   }, []);
 

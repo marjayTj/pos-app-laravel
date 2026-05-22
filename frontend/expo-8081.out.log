@@ -1,0 +1,9 @@
+
+> my-app@1.0.0 start
+> expo start --host lan --port 8081
+
+env: load .env
+env: export EXPO_PUBLIC_API_BASE_URL
+Starting project at C:\xampp\htdocs\pos-app\frontend
+React Compiler enabled
+Starting Metro Bundler

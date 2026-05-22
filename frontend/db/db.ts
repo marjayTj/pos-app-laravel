@@ -1,36 +1,39 @@
-import * as SQLite from 'expo-sqlite';
+import { rpc } from './api';
 
-export type DB = SQLite.SQLiteDatabase;
+export type DB = {
+  getAllAsync: <T = any>(sql: string, params?: any[]) => Promise<T[]>;
+  getFirstAsync: <T = any>(sql: string, params?: any[]) => Promise<T | null>;
+  runAsync: (sql: string, params?: any[]) => Promise<{ lastInsertRowId?: number; changes?: number }>;
+  execAsync: (sql: string) => Promise<void>;
+  withTransactionAsync: (work: () => Promise<void>) => Promise<void>;
+};
 
-let _db: DB | null = null;
+const unsupportedSql = (): never => {
+  throw new Error('Direct SQL is no longer available. This app now uses the Laravel API.');
+};
 
-/**
- * Opens (or returns) the singleton DB connection.
- */
+const remoteDb: DB = {
+  getAllAsync: unsupportedSql,
+  getFirstAsync: unsupportedSql,
+  runAsync: unsupportedSql,
+  execAsync: unsupportedSql,
+  withTransactionAsync: async (work) => work(),
+};
+
 export async function getDb(): Promise<DB> {
-  if (_db) return _db;
-  _db = await SQLite.openDatabaseAsync('pos.db');
-
-  // Recommended pragmas
-  await _db.execAsync(`
-    PRAGMA foreign_keys = ON;
-    PRAGMA journal_mode = WAL;
-  `);
-
-  return _db;
+  return remoteDb;
 }
 
-/**
- * Small helpers
- */
-export async function run(db: DB, sql: string, params: any[] = []) {
-  return db.runAsync(sql, params);
+export async function run() {
+  unsupportedSql();
 }
 
-export async function one<T = any>(db: DB, sql: string, params: any[] = []) {
-  return db.getFirstAsync<T>(sql, params);
+export async function one<T = any>(): Promise<T | null> {
+  return Promise.reject(unsupportedSql());
 }
 
-export async function all<T = any>(db: DB, sql: string, params: any[] = []) {
-  return db.getAllAsync<T>(sql, params);
+export async function all<T = any>(): Promise<T[]> {
+  return Promise.reject(unsupportedSql());
 }
+
+export { rpc };

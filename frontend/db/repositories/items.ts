@@ -1,11 +1,44 @@
-// (CRUD + stock)
-import { DB, all, one, run } from '../db';
+import { DB, rpc } from '../db';
 
 export type SellBy = 'unit' | 'fraction';
 
+const n = (value: unknown) => {
+  const parsed = Number(value ?? 0);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const normalizeItemRow = (row: any) => ({
+  ...row,
+  id: n(row?.id),
+  category_id: n(row?.category_id),
+  stock_qty: n(row?.stock_qty),
+  min_stock: row?.min_stock == null ? null : n(row.min_stock),
+  max_stock: row?.max_stock == null ? null : n(row.max_stock),
+  selling_price: n(row?.selling_price),
+  cost_price: n(row?.cost_price),
+});
+
+const normalizeAlertRow = (row: any) => ({
+  ...row,
+  id: n(row?.id),
+  category_id: row?.category_id == null ? row?.category_id : n(row.category_id),
+  stock_qty: row?.stock_qty == null ? row?.stock_qty : n(row.stock_qty),
+  min_stock: row?.min_stock == null ? row?.min_stock : n(row.min_stock),
+  max_stock: row?.max_stock == null ? row?.max_stock : n(row.max_stock),
+  selling_price: row?.selling_price == null ? row?.selling_price : n(row.selling_price),
+  cost_price: row?.cost_price == null ? row?.cost_price : n(row.cost_price),
+  qty: row?.qty == null ? row?.qty : n(row.qty),
+  current_stock: row?.current_stock == null ? row?.current_stock : n(row.current_stock),
+  available_stock: row?.available_stock == null ? row?.available_stock : n(row.available_stock),
+  threshold: row?.threshold == null ? row?.threshold : n(row.threshold),
+  expiry_days: row?.expiry_days == null ? row?.expiry_days : n(row.expiry_days),
+  days_left: row?.days_left == null ? row?.days_left : n(row.days_left),
+  days_until_expiry: row?.days_until_expiry == null ? row?.days_until_expiry : n(row.days_until_expiry),
+});
+
 export const ItemsRepo = {
   async insert(
-    db: DB,
+    _db: DB,
     data: {
       store_id: number;
       category_id: number;
@@ -22,93 +55,26 @@ export const ItemsRepo = {
       expiration_date?: string | null;
     },
   ) {
-    const r = await run(
-      db,
-      `INSERT INTO items
-       (
-         store_id, category_id, name, barcode, image_uri, sell_by, fraction_unit,
-         selling_price, cost_price, stock_qty, min_stock, max_stock, expiration_date, is_active, created_at
-       )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, datetime('now'))`,
-      [
-        data.store_id,
-        data.category_id,
-        data.name,
-        data.barcode ?? null,
-        data.image_uri ?? null,
-        data.sell_by,
-        data.fraction_unit ?? null,
-        data.selling_price,
-        data.cost_price,
-        data.stock_qty ?? 0,
-        data.min_stock ?? null,
-        data.max_stock ?? null,
-        data.expiration_date ?? null,
-      ],
-    );
-    return Number(r.lastInsertRowId);
+    return rpc<number>('items', 'insert', { data });
   },
 
-  async listByStore(db: DB, storeId: number) {
-    return all(
-      db,
-      `SELECT i.*, c.name AS category_name
-       FROM items i
-       JOIN categories c ON c.id = i.category_id
-       WHERE i.store_id = ? AND i.is_active = 1
-       ORDER BY i.name`,
-      [storeId],
-    );
+  async listByStore(_db: DB, storeId: number) {
+    const rows = await rpc<any[]>('items', 'listByStore', { storeId });
+    return rows.map(normalizeItemRow);
   },
 
-  async get(db: DB, itemId: number, storeId?: number) {
-    if (storeId == null) {
-      return one(db, `SELECT * FROM items WHERE id = ?`, [itemId]);
-    }
-    return one(db, `SELECT * FROM items WHERE id = ? AND store_id = ?`, [itemId, storeId]);
+  async get(_db: DB, itemId: number, storeId?: number) {
+    const row = await rpc<any | null>('items', 'get', { itemId, storeId });
+    return row ? normalizeItemRow(row) : null;
   },
 
-  async getWithCategory(db: DB, itemId: number, storeId: number) {
-    return one<{
-      id: number;
-      category_id: number;
-      category_name: string;
-      name: string;
-      barcode: string | null;
-      image_uri: string | null;
-      sell_by: SellBy;
-      fraction_unit: string | null;
-      selling_price: number;
-      cost_price: number;
-      stock_qty: number;
-      min_stock: number | null;
-      max_stock: number | null;
-      expiration_date: string | null;
-    }>(
-      db,
-      `SELECT i.id,
-              i.category_id,
-              c.name AS category_name,
-              i.name,
-              i.barcode,
-              i.image_uri,
-              i.sell_by,
-              i.fraction_unit,
-              i.selling_price,
-              i.cost_price,
-              i.stock_qty,
-              i.min_stock,
-              i.max_stock,
-              i.expiration_date
-       FROM items i
-       JOIN categories c ON c.id = i.category_id
-       WHERE i.id = ? AND i.store_id = ? AND i.is_active = 1`,
-      [itemId, storeId],
-    );
+  async getWithCategory(_db: DB, itemId: number, storeId: number) {
+    const row = await rpc<any | null>('items', 'getWithCategory', { itemId, storeId });
+    return row ? normalizeItemRow(row) : null;
   },
 
   async update(
-    db: DB,
+    _db: DB,
     itemId: number,
     patch: Partial<{
       category_id: number;
@@ -123,172 +89,37 @@ export const ItemsRepo = {
       min_stock: number | null;
       max_stock: number | null;
       expiration_date: string | null;
-      is_active: number; // 0/1
+      is_active: number;
     }>,
     storeId?: number,
   ) {
-    await run(
-      db,
-      `UPDATE items
-       SET category_id = COALESCE(?, category_id),
-           name = COALESCE(?, name),
-           barcode = COALESCE(?, barcode),
-           image_uri = COALESCE(?, image_uri),
-           sell_by = COALESCE(?, sell_by),
-           fraction_unit = COALESCE(?, fraction_unit),
-           selling_price = COALESCE(?, selling_price),
-           cost_price = COALESCE(?, cost_price),
-           stock_qty = COALESCE(?, stock_qty),
-           min_stock = COALESCE(?, min_stock),
-           max_stock = COALESCE(?, max_stock),
-           expiration_date = COALESCE(?, expiration_date),
-           is_active = COALESCE(?, is_active),
-           updated_at = datetime('now')
-       WHERE id = ?${storeId == null ? '' : ' AND store_id = ?'}`,
-      [
-        patch.category_id ?? null,
-        patch.name ?? null,
-        patch.barcode ?? null,
-        patch.image_uri ?? null,
-        patch.sell_by ?? null,
-        patch.fraction_unit ?? null,
-        patch.selling_price ?? null,
-        patch.cost_price ?? null,
-        patch.stock_qty ?? null,
-        patch.min_stock ?? null,
-        patch.max_stock ?? null,
-        patch.expiration_date ?? null,
-        patch.is_active ?? null,
-        itemId,
-        ...(storeId == null ? [] : [storeId]),
-      ],
-    );
+    await rpc<boolean>('items', 'update', { itemId, patch, storeId });
   },
 
-  async remove(db: DB, itemId: number, storeId?: number) {
-    // soft delete
-    await run(
-      db,
-      `UPDATE items
-       SET is_active = 0, updated_at = datetime('now')
-       WHERE id = ?${storeId == null ? '' : ' AND store_id = ?'}`,
-      [itemId, ...(storeId == null ? [] : [storeId])],
-    );
+  async remove(_db: DB, itemId: number, storeId?: number) {
+    await rpc<boolean>('items', 'remove', { itemId, storeId });
   },
 
-  async addStock(db: DB, itemId: number, qty: number, storeId?: number) {
-    const r = await run(
-      db,
-      `UPDATE items
-       SET stock_qty = stock_qty + ?, updated_at = datetime('now')
-       WHERE id = ?${storeId == null ? '' : ' AND store_id = ?'}`,
-      [qty, itemId, ...(storeId == null ? [] : [storeId])],
-    );
-    if (r.changes === 0 && storeId != null) {
-      throw new Error('Item not found for store');
-    }
+  async addStock(_db: DB, itemId: number, qty: number, storeId?: number) {
+    await rpc<boolean>('items', 'addStock', { itemId, qty, storeId });
   },
 
-  async deductStock(db: DB, itemId: number, qty: number, storeId?: number) {
-    const r = await run(
-      db,
-      `UPDATE items
-       SET stock_qty = stock_qty - ?, updated_at = datetime('now')
-       WHERE id = ? AND stock_qty >= ?${storeId == null ? '' : ' AND store_id = ?'}`,
-      [qty, itemId, qty, ...(storeId == null ? [] : [storeId])],
-    );
-    if (r.changes === 0) throw new Error('Insufficient stock or item not found for store');
+  async deductStock(_db: DB, itemId: number, qty: number, storeId?: number) {
+    await rpc<boolean>('items', 'deductStock', { itemId, qty, storeId });
   },
 
-  async listLowStocks(db: DB, storeId: number) {
-    return all<{
-      id: number;
-      name: string;
-      barcode: string | null;
-      stock_qty: number;
-      min_stock: number | null;
-      max_stock: number | null;
-      category_name: string;
-      expiration_date: string | null;
-    }>(
-      db,
-      `SELECT i.id,
-              i.name,
-              i.barcode,
-              i.stock_qty,
-              i.min_stock,
-              i.max_stock,
-              i.expiration_date,
-              c.name AS category_name
-       FROM items i
-       JOIN categories c ON c.id = i.category_id
-       WHERE i.store_id = ?
-         AND i.is_active = 1
-         AND i.min_stock IS NOT NULL
-         AND i.stock_qty <= i.min_stock
-       ORDER BY i.stock_qty ASC, i.name ASC`,
-      [storeId],
-    );
+  async listLowStocks(_db: DB, storeId: number) {
+    const rows = await rpc<any[]>('items', 'listLowStocks', { storeId });
+    return rows.map(normalizeAlertRow);
   },
 
-  async listOverStocks(db: DB, storeId: number) {
-    return all<{
-      id: number;
-      name: string;
-      barcode: string | null;
-      stock_qty: number;
-      min_stock: number | null;
-      max_stock: number | null;
-      category_name: string;
-      expiration_date: string | null;
-    }>(
-      db,
-      `SELECT i.id,
-              i.name,
-              i.barcode,
-              i.stock_qty,
-              i.min_stock,
-              i.max_stock,
-              i.expiration_date,
-              c.name AS category_name
-       FROM items i
-       JOIN categories c ON c.id = i.category_id
-       WHERE i.store_id = ?
-         AND i.is_active = 1
-         AND i.max_stock IS NOT NULL
-         AND i.stock_qty >= i.max_stock
-       ORDER BY i.stock_qty DESC, i.name ASC`,
-      [storeId],
-    );
+  async listOverStocks(_db: DB, storeId: number) {
+    const rows = await rpc<any[]>('items', 'listOverStocks', { storeId });
+    return rows.map(normalizeAlertRow);
   },
 
-  async listExpiryTracking(db: DB, storeId: number) {
-    return all<{
-      id: number;
-      name: string;
-      barcode: string | null;
-      stock_qty: number;
-      expiration_date: string | null;
-      category_name: string;
-      min_stock: number | null;
-      max_stock: number | null;
-    }>(
-      db,
-      `SELECT i.id,
-              i.name,
-              i.barcode,
-              i.stock_qty,
-              i.expiration_date,
-              i.min_stock,
-              i.max_stock,
-              c.name AS category_name
-       FROM items i
-       JOIN categories c ON c.id = i.category_id
-       WHERE i.store_id = ?
-         AND i.is_active = 1
-         AND NULLIF(TRIM(COALESCE(i.expiration_date, '')), '') IS NOT NULL
-       ORDER BY date(i.expiration_date) ASC, i.name ASC`,
-      [storeId],
-    );
+  async listExpiryTracking(_db: DB, storeId: number) {
+    const rows = await rpc<any[]>('items', 'listExpiryTracking', { storeId });
+    return rows.map(normalizeAlertRow);
   },
 };
