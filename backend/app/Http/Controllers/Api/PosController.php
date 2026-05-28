@@ -3,15 +3,21 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\AuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class PosController extends Controller
 {
+    public function __construct(private readonly AuthService $authService)
+    {
+    }
+
     public function handle(Request $request, string $domain, string $action): JsonResponse
     {
-        if (! $this->userFromRequest($request)) {
+        if (! $this->authService->userFromRequest($request)) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
@@ -30,21 +36,6 @@ class PosController extends Controller
         }
     }
 
-    private function userFromRequest(Request $request): ?object
-    {
-        $header = $request->header('Authorization', '');
-        if (! preg_match('/Bearer\s+(.+)/i', $header, $matches)) {
-            return null;
-        }
-
-        return DB::table('api_tokens')
-            ->join('users', 'users.id', '=', 'api_tokens.user_id')
-            ->where('api_tokens.token_hash', hash('sha256', trim($matches[1])))
-            ->where('users.is_active', 1)
-            ->select('users.*')
-            ->first();
-    }
-
     private function rows(string $sql, array $params = []): array
     {
         return array_map(fn ($row) => (array) $row, DB::select($sql, $params));
@@ -59,6 +50,35 @@ class PosController extends Controller
     private function insert(string $table, array $values): int
     {
         return (int) DB::table($table)->insertGetId($values);
+    }
+
+    private function hashPasswordValue(string $password): string
+    {
+        return Hash::make($password);
+    }
+
+    private function userPasswordIsValid(object $user, string $password): bool
+    {
+        $stored = (string) $user->password_hash;
+        try {
+            $valid = Hash::check($password, $stored);
+        } catch (\RuntimeException) {
+            $valid = false;
+        }
+
+        // Transitional compatibility for users created before password hashing.
+        if (! $valid && hash_equals($stored, $password)) {
+            $valid = true;
+        }
+
+        if ($valid && (Hash::needsRehash($stored) || hash_equals($stored, $password))) {
+            DB::table('users')->where('id', (int) $user->id)->update([
+                'password_hash' => $this->hashPasswordValue($password),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $valid;
     }
 
     private function defaultStoreId(): int
@@ -177,29 +197,51 @@ class PosController extends Controller
 
     private function usersFindActiveByCredentials(array $p): ?array
     {
-        return $this->row(
-            'SELECT id, store_id, name, username, role, is_active FROM users WHERE is_active = 1 AND LOWER(username) = LOWER(?) AND password_hash = ? ORDER BY id LIMIT 1',
-            [trim($p['username']), $p['password']]
-        );
+        $user = DB::table('users')
+            ->where('is_active', 1)
+            ->whereRaw('LOWER(username) = LOWER(?)', [trim($p['username'])])
+            ->orderBy('id')
+            ->first();
+
+        if (! $user || ! $this->userPasswordIsValid($user, (string) $p['password'])) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $user->id,
+            'store_id' => (int) $user->store_id,
+            'name' => $user->name,
+            'username' => $user->username,
+            'role' => $user->role,
+            'is_active' => (int) $user->is_active,
+        ];
     }
 
     private function usersVerifyPassword(array $p): bool
     {
-        return DB::table('users')
+        $user = DB::table('users')
             ->where('id', (int) $p['userId'])
             ->where('is_active', 1)
-            ->where('password_hash', $p['password'])
-            ->exists();
+            ->first();
+
+        return $user ? $this->userPasswordIsValid($user, (string) $p['password']) : false;
     }
 
     private function usersVerifyAdministratorPassword(array $p): bool
     {
-        return DB::table('users')
+        $users = DB::table('users')
             ->where('store_id', (int) $p['storeId'])
             ->where('is_active', 1)
             ->whereIn('role', ['admin', 'owner'])
-            ->where('password_hash', $p['password'])
-            ->exists();
+            ->get();
+
+        foreach ($users as $user) {
+            if ($this->userPasswordIsValid($user, (string) $p['password'])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function usersGetDefaultCashierId(array $p): int
@@ -219,7 +261,7 @@ class PosController extends Controller
             'name' => 'Default Cashier',
             'username' => "cashier_{$storeId}",
             'email' => null,
-            'password_hash' => 'local_dev_password_hash',
+            'password_hash' => $this->hashPasswordValue('local_dev_password_hash'),
             'role' => 'cashier',
             'is_active' => 1,
             'created_at' => now(),
@@ -242,7 +284,7 @@ class PosController extends Controller
             'name' => $d['name'],
             'username' => $d['username'],
             'email' => $d['email'] ?? null,
-            'password_hash' => $d['password_hash'] ?? 'local_dev_password_hash',
+            'password_hash' => $this->hashPasswordValue($d['password_hash'] ?? 'local_dev_password_hash'),
             'role' => $d['role'] ?? 'cashier',
             'is_active' => $d['is_active'] ?? 1,
             'created_at' => now(),
@@ -255,7 +297,9 @@ class PosController extends Controller
         $values = ['updated_at' => now()];
         foreach (['name', 'username', 'email', 'password_hash', 'role', 'is_active'] as $key) {
             if (array_key_exists($key, $patch)) {
-                $values[$key] = $patch[$key];
+                $values[$key] = $key === 'password_hash'
+                    ? $this->hashPasswordValue((string) $patch[$key])
+                    : $patch[$key];
             }
         }
         $query = DB::table('users')->where('id', (int) $p['userId']);
@@ -1190,7 +1234,7 @@ class PosController extends Controller
                 DB::table($table)->delete();
             }
             DB::table('users')->where('id', '<>', $adminId)->delete();
-            DB::table('users')->where('id', $adminId)->update(['store_id' => $storeId, 'name' => 'Administrator', 'username' => 'admin', 'email' => null, 'password_hash' => 'admin1234', 'role' => 'admin', 'is_active' => 1, 'updated_at' => now()]);
+            DB::table('users')->where('id', $adminId)->update(['store_id' => $storeId, 'name' => 'Administrator', 'username' => 'admin', 'email' => null, 'password_hash' => $this->hashPasswordValue('admin1234'), 'role' => 'admin', 'is_active' => 1, 'updated_at' => now()]);
             DB::table('sequences')->insert(['store_id' => $storeId, 'next_receipt_no' => 1, 'updated_at' => now()]);
             return ['admin_user_id' => $adminId, 'store_id' => $storeId, 'username' => 'admin', 'password' => 'admin1234'];
         });

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class DatabaseSeeder extends Seeder
 {
@@ -24,7 +25,7 @@ class DatabaseSeeder extends Seeder
             [
                 'name' => 'Administrator',
                 'email' => null,
-                'password_hash' => 'admin1234',
+                'password_hash' => Hash::make('admin1234'),
                 'role' => 'admin',
                 'is_active' => 1,
                 'updated_at' => now(),

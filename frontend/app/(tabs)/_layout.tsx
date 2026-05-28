@@ -17,7 +17,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="category/addCategory" options={{ title: 'Addcategory' }} />
       <Tabs.Screen name="more/index" options={{ title: 'More' }} />
       <Tabs.Screen name="more/change-date" options={{ title: 'ChangeDate', href: null }} />
-      <Tabs.Screen name="more/db-debug" options={{ title: 'DbDebug', href: null }} />
       <Tabs.Screen name="more/db-zap" options={{ title: 'DbZap', href: null }} />
       <Tabs.Screen
         name="more/sales-reading/index"

@@ -176,6 +176,7 @@ const AddItem = ({ onSaved, initialItem = null }: Props) => {
   const [isSaving, setIsSaving] = useState(false);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const isUpdateMode = Boolean(initialItem);
+  const normalizedImageUri = imageUri.trim();
 
   const loadCategories = useCallback(async () => {
     const db = await getDb();
@@ -490,15 +491,19 @@ const AddItem = ({ onSaved, initialItem = null }: Props) => {
           <MaterialIcons
             name="check-circle"
             size={20}
-            color={imageUri ? '#00b140' : '#9ca3af'}
+            color={normalizedImageUri ? '#00b140' : '#9ca3af'}
             style={{ marginRight: 8, marginTop: 2 }}
           />
           <View className="flex-1">
             <Text className="text-[10px] text-gray-400">Product Image</Text>
             <View className="mt-2 flex-row items-center">
               <View className="h-20 w-20 overflow-hidden rounded-md border border-gray-200 bg-gray-100">
-                {imageUri ? (
-                  <Image source={{ uri: imageUri }} className="h-full w-full" resizeMode="cover" />
+                {normalizedImageUri ? (
+                  <Image
+                    source={{ uri: normalizedImageUri }}
+                    className="h-full w-full"
+                    resizeMode="cover"
+                  />
                 ) : (
                   <View className="h-full w-full items-center justify-center">
                     <MaterialIcons name="image-not-supported" size={22} color="#9ca3af" />
@@ -512,7 +517,7 @@ const AddItem = ({ onSaved, initialItem = null }: Props) => {
                 className="ml-3 rounded-md border border-custom-green px-3 py-2"
               >
                 <Text className="text-xs font-semibold text-custom-green">
-                  {imageUri ? 'Change Image' : 'Pick Image'}
+                  {normalizedImageUri ? 'Change Image' : 'Pick Image'}
                 </Text>
               </Pressable>
             </View>

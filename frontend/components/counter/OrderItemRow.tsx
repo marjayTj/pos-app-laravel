@@ -34,14 +34,19 @@ const OrderItemRow = ({
   const showQtyControls = Boolean(onIncrement || onDecrement);
   const showActions = Boolean(onInputQty || onDiscount || onRemove || discountLabel);
   const showControls = showQtyControls || showActions;
+  const normalizedImageUrl = imageUrl?.trim() ?? '';
 
   return (
     <View className="border-b border-gray-200 bg-white px-4 py-3">
       <View className="flex-row items-center justify-between">
         <View className="flex-1 flex-row items-center pr-3">
           <View className="mr-3 h-11 w-11 overflow-hidden rounded-lg bg-gray-100">
-            {imageUrl ? (
-              <Image source={{ uri: imageUrl }} className="h-full w-full" resizeMode="cover" />
+            {normalizedImageUrl ? (
+              <Image
+                source={{ uri: normalizedImageUrl }}
+                className="h-full w-full"
+                resizeMode="cover"
+              />
             ) : (
               <View className="h-full w-full items-center justify-center">
                 <MaterialIcons name="image-not-supported" size={16} color="#9ca3af" />

@@ -157,6 +157,7 @@ const ItemRow = () => {
         contentContainerStyle={{ paddingBottom: 8 }}
         renderItem={({ item, index }) => {
           const isEndOfRow = (index + 1) % NUM_COLUMNS === 0;
+          const imageUri = item.imageUri.trim();
           return (
             <Pressable
               onPress={() =>
@@ -173,11 +174,13 @@ const ItemRow = () => {
             >
               <View className="rounded-xl bg-white p-4">
                 <View className="flex items-center justify-center gap-2 text-center">
-                  <Image
-                    source={{ uri: item.imageUri }}
-                    resizeMode="contain"
-                    className="h-20 w-20"
-                  />
+                  {imageUri ? (
+                    <Image source={{ uri: imageUri }} resizeMode="contain" className="h-20 w-20" />
+                  ) : (
+                    <View className="h-20 w-20 items-center justify-center rounded-lg bg-gray-100">
+                      <MaterialIcons name="image-not-supported" size={24} color="#9ca3af" />
+                    </View>
+                  )}
                   <View>
                     <Text className="text-center text-lg">{item.ItemName}</Text>
 

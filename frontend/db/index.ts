@@ -1,6 +1,5 @@
 export * from './db';
 export * from './init';
-export * from './schema';
 
 export * from './repositories/sequence';
 export * from './repositories/stores';

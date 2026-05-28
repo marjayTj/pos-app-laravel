@@ -30,14 +30,19 @@ const ItemSelectRow = ({
   const showControls = Boolean(onIncrement || onDecrement);
   const stockStatus = stock ? 'In Stock' : 'Out of Stock';
   const stockStatusClasses = stock ? 'text-green-700' : 'text-red-700';
+  const normalizedImageUrl = imageUrl?.trim() ?? '';
 
   return (
     <Pressable onPress={onPress} className="border-b border-gray-200 bg-white px-6 py-3">
       <View className="flex-row items-center justify-between">
         <View className="mr-3 flex-1 flex-row items-center">
           <View className="mr-3 h-12 w-12 overflow-hidden rounded-lg bg-gray-100">
-            {imageUrl ? (
-              <Image source={{ uri: imageUrl }} className="h-full w-full" resizeMode="cover" />
+            {normalizedImageUrl ? (
+              <Image
+                source={{ uri: normalizedImageUrl }}
+                className="h-full w-full"
+                resizeMode="cover"
+              />
             ) : (
               <View className="h-full w-full items-center justify-center">
                 <MaterialIcons name="image-not-supported" size={18} color="#9ca3af" />

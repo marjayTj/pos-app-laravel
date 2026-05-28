@@ -47,7 +47,6 @@
         }
       ],
       "expo-font",
-      "expo-sqlite",
       "@react-native-community/datetimepicker"
     ],
     "experiments": {

@@ -146,7 +146,7 @@ const MORE_SECTIONS: MoreSection[] = [
       },
       {
         title: 'App Info',
-        subtitle: 'App + DB summary',
+        subtitle: 'App + backend',
         icon: 'info',
         tone: 'slate',
         route: '/(tabs)/more/settings/app-info',
@@ -158,13 +158,6 @@ const MORE_SECTIONS: MoreSection[] = [
         tone: 'orange',
         route: '/(tabs)/more/change-date',
         adminOnly: true,
-      },
-      {
-        title: 'DB Debug',
-        subtitle: 'Inspect tables',
-        icon: 'storage',
-        tone: 'slate',
-        route: '/(tabs)/more/db-debug',
       },
       {
         title: 'DB Zap',
